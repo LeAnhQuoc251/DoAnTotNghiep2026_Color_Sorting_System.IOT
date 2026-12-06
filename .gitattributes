@@ -1,0 +1,11 @@
+# Văn bản: git tự chuẩn hoá ký tự xuống dòng
+* text=auto
+
+# File .bat của Windows phải dùng CRLF để cmd đọc đúng
+*.bat text eol=crlf
+
+# File nhị phân
+*.pt binary
+*.zip binary
+*.png binary
+*.jpg binary

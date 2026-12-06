@@ -1,3 +1,24 @@
-TaiLieu/
+# Python
 __pycache__/
 *.pyc
+
+# File biên dịch firmware (Arduino IDE / arduino-cli tạo lại được)
+ESP32_FIRMWARE/build/
+
+# Thông tin riêng của máy: mật khẩu MQTT, mã PIN web, file mật khẩu Mosquitto
+WEB_YOLO/config_rieng.py
+WEB_YOLO/mosquitto/passwd
+
+# Nhật ký các lần chạy hệ thống
+WEB_YOLO/logs/
+
+# Dataset (dung lượng lớn, tải từ Roboflow) và kết quả huấn luyện (file model lớn)
+TRAIN_YOLO/dataset/
+TRAIN_YOLO/runs/train/
+
+# Tài liệu, báo cáo
+TaiLieu/
+TaiLieu3/
+
+# Mạch điện tử Proteus (không đưa lên repo)
+PCB/

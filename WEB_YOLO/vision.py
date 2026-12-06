@@ -5,7 +5,7 @@ Thị giác máy tính: đọc camera, nhận diện màu bằng YOLO11, phân l
 - Luồng YOLO: chạy nhận diện liên tục trên khung mới nhất, vẽ khung, mã hoá JPEG
   để phát lên web.
 - classify(): khi ESP32 yêu cầu chụp, gom kết quả trên vài khung hình mới và
-  bỏ phiếu ra một màu duy nhất.
+  bỏ phiếu ra một màu duy nhất; không thấy vật nào thì trả KHÔNG XÁC ĐỊNH.
 """
 import logging
 import os
@@ -43,21 +43,6 @@ def roi_pixels(w, h):
         return 0, 0, w, h
     x1, y1, x2, y2 = cfg.ROI
     return int(x1 * w), int(y1 * h), int(x2 * w), int(y2 * h)
-
-
-def legacy_rgb_classify(frame):
-    """Thuật toán của phiên bản cũ (PyQt5): bỏ điểm ảnh tối, so sánh trung bình R/G/B trong ROI."""
-    h, w = frame.shape[:2]
-    x1, y1, x2, y2 = roi_pixels(w, h)
-    img = frame[y1:y2, x1:x2]
-    dark = cv2.inRange(img, np.array([0, 0, 0]), np.array([90, 90, 90]))
-    mask = dark == 0
-    if not mask.any():
-        return 0
-    b, g, r = (float(img[..., i][mask].mean()) for i in range(3))
-    if r > g:
-        return 1 if r > b else 0
-    return 2 if g > b + 2 else 0
 
 
 class Vision:
@@ -241,6 +226,8 @@ class Vision:
         votes, best = {}, {}
         n_frames = 0
         while n_frames < cfg.CLASSIFY_FRAMES:
+            if not self.camera_ok:          # mất camera: trả KHÔNG XÁC ĐỊNH ngay, không chờ hết giờ
+                break
             remaining = deadline - time.time()
             if remaining <= 0:
                 break
@@ -267,15 +254,16 @@ class Vision:
             return {"loai": loai, "conf": round(d["conf"], 3), "method": "YOLO",
                     "frames": n_frames, "votes": {str(k): round(v, 3) for k, v in votes.items()}}
 
-        # Không có vật nào trong ROI -> phương án dự phòng
+        # Không có vật nào trong ROI: KHÔNG XÁC ĐỊNH, ESP32 cho sản phẩm chạy tới cuối băng tải
         with self._lock:
             frame = self._frame if self.camera_ok else None
-        if frame is not None and cfg.FALLBACK_LEGACY_RGB:
-            loai, method = legacy_rgb_classify(frame), "RGB (dự phòng)"
+        if frame is not None:
+            method = "YOLO: không thấy vật"
             self.snapshot_jpeg = _encode(self._draw(frame, [], show_fps=False))
         else:
-            loai, method = cfg.FALLBACK_LOAI, "Mặc định (không có ảnh)"
-        return {"loai": loai, "conf": None, "method": method, "frames": n_frames, "votes": {}}
+            method = "Không có ảnh camera"
+            self.snapshot_jpeg = self._no_cam_jpeg
+        return {"loai": cfg.UNKNOWN_LOAI, "conf": None, "method": method, "frames": n_frames, "votes": {}}
 
     def close(self):
         self._running = False

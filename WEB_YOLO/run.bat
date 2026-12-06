@@ -14,6 +14,17 @@ if %errorlevel%==0 (
     exit /b
 )
 
+rem Bat MQTT broker Mosquitto tren may nay (neu da cai, da tao mosquitto\passwd va chua chay)
+set "MOSQ=%ProgramFiles%\mosquitto\mosquitto.exe"
+if exist "%MOSQ%" if exist "mosquitto\passwd" (
+    netstat -ano | findstr /R /C:":1883 .*LISTENING" >nul
+    if errorlevel 1 (
+        echo Dang bat MQTT broker Mosquitto ^(cua so thu nho, khong dong trong luc dung^)...
+        start "MQTT broker Mosquitto - DATN" /min /d "%~dp0mosquitto" "%MOSQ%" -c mosquitto.conf -v
+        timeout /t 1 >nul
+    )
+)
+
 echo Dang khoi dong he thong: tai model YOLO, mo camera, ket noi ESP32...
 echo Trinh duyet se tu mo khi san sang. Dong cua so nay hoac bam THOAT tren web de tat.
 echo.

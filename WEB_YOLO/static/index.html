@@ -18,6 +18,11 @@
     </div>
     <div class="pills">
       <span class="pill" id="pill-esp"><i class="dot"></i><span>ESP32</span></span>
+      <span class="pill wifi" id="pill-wifi" title="Độ mạnh sóng WiFi ESP32 đang thu được">
+        <svg class="bars" viewBox="0 0 16 14" aria-hidden="true">
+          <rect x="0" y="10" width="3" height="4" rx="1"/><rect x="4.3" y="7" width="3" height="7" rx="1"/>
+          <rect x="8.6" y="4" width="3" height="10" rx="1"/><rect x="12.9" y="0" width="3" height="14" rx="1"/>
+        </svg><span>WiFi ESP32 · —</span></span>
       <span class="pill" id="pill-cam"><i class="dot"></i><span>Camera</span></span>
       <span class="clock" id="clock">--:--:--</span>
     </div>
@@ -66,11 +71,56 @@
           </div>
         </div>
       </div>
+
+      <div class="card card-stats">
+        <div class="card-head">
+          <h2>Thống kê phiên chạy</h2>
+          <span class="hint" id="stats-session"></span>
+        </div>
+        <div class="tiles">
+          <div class="tile"><span>Đã phân loại</span><b id="st-total">0</b><small>sản phẩm</small></div>
+          <div class="tile"><span>Năng suất</span><b id="st-rate">—</b><small>sản phẩm/phút</small></div>
+          <div class="tile"><span>Độ chính xác</span><b id="st-acc">—</b><small id="st-wrong">chưa có dữ liệu</small></div>
+          <div class="tile"><span>Độ tin cậy TB</span><b id="st-conf">—</b><small id="st-conf-min">&nbsp;</small></div>
+          <div class="tile"><span>Xử lý trên PC</span><b id="st-ms">—</b><small>ms trung bình</small></div>
+          <div class="tile"><span>Phản hồi ESP32</span><b id="st-rtt">—</b><small id="st-rtt-p95">ms trung bình</small></div>
+        </div>
+        <figure class="chart">
+          <figcaption>Sản phẩm phân loại mỗi phút · 15 phút gần nhất</figcaption>
+          <div class="chart-plot" id="chart" role="img" aria-label="Biểu đồ số sản phẩm mỗi phút"></div>
+          <div class="chart-tip" id="chart-tip" hidden></div>
+        </figure>
+        <details class="chart-table">
+          <summary>Xem dạng bảng</summary>
+          <table><thead><tr><th>Phút</th><th>Sản phẩm</th></tr></thead><tbody id="chart-rows"></tbody></table>
+        </details>
+        <p class="hint" id="st-channels"></p>
+        <div class="downloads">
+          <a class="btn btn-ghost" href="/api/log/ket_qua.csv" download>Tải kết quả (CSV)</a>
+          <a class="btn btn-ghost" href="/api/log/su_kien.csv" download>Tải sự kiện (CSV)</a>
+        </div>
+        <p class="hint">Độ chính xác = kết quả không bị đánh dấu sai ÷ tổng. Bấm nút ✗ ở bảng lịch sử khi thấy sản phẩm bị phân loại sai.</p>
+      </div>
     </section>
 
     <!-- ======================= CỘT PHẢI: ĐIỀU KHIỂN ======================= -->
     <section class="col">
       <div class="card card-ctrl">
+        <div class="chan-row">
+          <span class="chan-label" id="chan-label">Kênh truyền</span>
+          <div class="seg" id="chan-seg" role="radiogroup" aria-labelledby="chan-label">
+            <button class="seg-btn" type="button" role="radio" data-chan="auto"><i class="dot"></i><span>Tự động</span></button>
+            <button class="seg-btn" type="button" role="radio" data-chan="mqtt"><i class="dot"></i><span>MQTT</span></button>
+            <button class="seg-btn" type="button" role="radio" data-chan="uart"><i class="dot"></i><span>UART</span></button>
+          </div>
+        </div>
+        <p class="hint" id="chan-hint"></p>
+        <p class="hint" id="chan-diag"></p>
+        <div class="alarm" id="alarm" role="alert" hidden>
+          <b>ESP32 đã dừng băng tải</b>
+          <span id="alarm-text"></span>
+          <small>Kiểm tra sản phẩm ở vị trí camera và kết nối, rồi nhấn START để chạy tiếp.</small>
+        </div>
         <button class="btn btn-mode" id="btn-mode" type="button">CHẾ ĐỘ: AUTO</button>
         <div class="run-row">
           <button class="btn btn-start" id="btn-start" type="button">START</button>
@@ -88,6 +138,11 @@
           <div class="counter red"><span>ĐỎ</span><b id="cnt-do">0</b></div>
           <div class="counter green"><span>LỤC</span><b id="cnt-luc">0</b></div>
           <div class="counter blue"><span>LAM</span><b id="cnt-lam">0</b></div>
+          <div class="counter gray"><span>KHÔNG XÁC ĐỊNH</span><b id="cnt-kxd">0</b></div>
+        </div>
+        <div class="count-foot">
+          <span class="hint" id="on-belt">Trên băng tải: 0 sản phẩm đã phân loại</span>
+          <button class="btn btn-ghost" id="btn-reset-count" type="button">Xoá bộ đếm</button>
         </div>
       </div>
 
@@ -105,8 +160,8 @@
         <div class="card-head"><h2>Lịch sử nhận diện</h2><span class="hint">20 lần gần nhất</span></div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Giờ</th><th>Màu</th><th>Tin cậy</th><th>Phương pháp</th><th>Nguồn</th></tr></thead>
-            <tbody id="history"><tr class="empty-row"><td colspan="5">Chưa có dữ liệu</td></tr></tbody>
+            <thead><tr><th>Giờ</th><th>Màu</th><th>Tin cậy</th><th>Phương pháp</th><th>Nguồn</th><th title="Đánh dấu kết quả sai">Sai?</th></tr></thead>
+            <tbody id="history"><tr class="empty-row"><td colspan="6">Chưa có dữ liệu</td></tr></tbody>
           </table>
         </div>
       </div>

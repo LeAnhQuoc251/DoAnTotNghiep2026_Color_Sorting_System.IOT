@@ -1,0 +1,12 @@
+# Mẫu data.yaml cho dataset YOLO (chép vào thư mục dataset rồi sửa đường dẫn).
+# Thứ tự lớp phải giữ nguyên như model đang dùng: WEB_YOLO/config.py ánh xạ theo TÊN lớp
+# (blue -> LAM, green -> LỤC, red -> ĐỎ), không phân biệt hoa thường.
+path: .            # thư mục gốc dataset, tính từ vị trí file này (train.py / danh_gia.py tự đổi thành đường dẫn tuyệt đối)
+train: train/images
+val: valid/images
+test: test/images  # bỏ dòng này nếu dataset không có tập test
+
+names:
+  0: Blue
+  1: Green
+  2: Red
