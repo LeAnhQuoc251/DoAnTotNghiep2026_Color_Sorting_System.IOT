@@ -1,6 +1,12 @@
 # Đồ án tốt nghiệp 2026: Hệ thống phân loại sản phẩm theo màu sắc
 
-Sinh viên thực hiện: **Lê Anh Quốc**
+Đề tài: *Thiết kế và chế tạo hệ thống phân loại sản phẩm theo màu sắc ứng dụng thị giác máy tính và IoT*
+
+| | |
+|---|---|
+| Sinh viên thực hiện | **Lê Anh Quốc**, **Hoàng Ngọc Sơn** |
+| Giảng viên hướng dẫn | TS. Vũ Anh Đào |
+| Đơn vị | Khoa Kỹ thuật điện tử 1, Học viện Công nghệ Bưu chính Viễn thông |
 
 Hệ thống dùng **thị giác máy tính (YOLO11)** nhận diện màu sản phẩm (ĐỎ, LỤC, LAM) trên băng tải. **ESP32** điều khiển băng tải và 2 servo gạt sản phẩm vào đúng ngăn. ESP32 và máy tính trao đổi dữ liệu qua **WiFi + MQTT** (kênh chính) và **UART qua cáp USB** (kênh dự phòng). Người vận hành giám sát và điều khiển qua một **trang web** trên máy tính hoặc điện thoại trong cùng mạng.
 
