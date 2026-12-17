@@ -62,6 +62,7 @@ Quy trình một sản phẩm (chế độ AUTO):
 │   ├── run.bat                Nhấp đúp để chạy (tự bật Mosquitto, mở trình duyệt)
 │   ├── app.py                 Chương trình chính: web Flask, ghép camera, YOLO và ESP32
 │   ├── config.py              Cấu hình: broker, topic, cổng COM, camera, ngưỡng tin cậy, ROI...
+│   ├── config_rieng.example.py  Mẫu cấu hình riêng (mật khẩu MQTT, mã PIN), chép thành config_rieng.py
 │   ├── vision.py              Camera, YOLO, vẽ khung, phân loại
 │   ├── esp32_link.py          Ghép 2 kênh MQTT + UART, giao thức với ESP32
 │   ├── mqtt_link.py           Kênh MQTT
@@ -82,7 +83,7 @@ Quy trình một sản phẩm (chế độ AUTO):
     └── runs/danh_gia/         Kết quả đánh giá model hiện tại
 ```
 
-Các file sau chỉ có trên máy chạy hệ thống, không đưa lên repo: `WEB_YOLO/config_rieng.py` (mật khẩu MQTT, mã PIN), `WEB_YOLO/mosquitto/passwd`, `WEB_YOLO/logs/`.
+Các file sau chỉ có trên máy chạy hệ thống, không có trong repo: `WEB_YOLO/config_rieng.py` (mật khẩu MQTT, mã PIN), `WEB_YOLO/mosquitto/passwd` (tài khoản broker), `WEB_YOLO/logs/` (nhật ký), `TRAIN_YOLO/dataset/` (dataset). Máy mới tự tạo hai file đầu theo mục *Cài đặt*, mỗi máy dùng mật khẩu và mã PIN riêng.
 
 ## Phần cứng
 
@@ -101,9 +102,17 @@ Board: **DOIT ESP32 DevKit V1**. Camera: webcam USB đặt nhìn xuống vị tr
 
 ## Cài đặt (làm một lần)
 
+### 0. Tải mã nguồn
+
+```bat
+git clone https://github.com/LeAnhQuoc251/DoAnTotNghiep2026_Color_Sorting_System.IOT.git
+```
+
+Hoặc trên GitHub bấm **Code → Download ZIP** rồi giải nén. Model đã huấn luyện (`WEB_YOLO/model/best.pt`) có sẵn trong repo, chạy hệ thống không cần dataset.
+
 ### 1. Phần mềm trên laptop
 
-Cần **Python 3.12** (Windows).
+Cần **Windows** và **Python 3.12** (tải ở python.org, khi cài giữ tuỳ chọn *py launcher*). Cài thư viện (cần Internet, lần đầu tải khoảng 1 GB vì có PyTorch):
 
 ```bat
 cd WEB_YOLO
@@ -112,34 +121,48 @@ py -3.12 -m pip install -r requirements.txt
 
 ### 2. MQTT broker Mosquitto
 
-Làm theo các bước ghi ở đầu file [WEB_YOLO/mosquitto/mosquitto.conf](WEB_YOLO/mosquitto/mosquitto.conf):
+Các bước này cũng được ghi ở đầu file [WEB_YOLO/mosquitto/mosquitto.conf](WEB_YOLO/mosquitto/mosquitto.conf).
 
-1. Cài Mosquitto: `winget install EclipseFoundation.Mosquitto`. Sau đó chuyển dịch vụ `mosquitto` của Windows sang chạy tay; `run.bat` sẽ tự bật broker với cấu hình của dự án.
-2. Mở tường lửa cho 3 cổng: TCP 1883 (MQTT), UDP 47474 (ESP32 tìm broker), TCP 5000 (web).
-3. Tạo tài khoản broker:
+1. Cài Mosquitto (cài vào `C:\Program Files\mosquitto`; chương trình chạy nền, không có biểu tượng trong menu Start):
+   ```bat
+   winget install EclipseFoundation.Mosquitto
+   ```
+2. Bộ cài tạo dịch vụ Windows `mosquitto` chiếm cổng 1883. Chuyển dịch vụ này sang chạy tay để `run.bat` bật broker với cấu hình của dự án (PowerShell **quyền Admin**):
+   ```powershell
+   Stop-Service mosquitto; Set-Service mosquitto -StartupType Manual
+   ```
+3. Mở tường lửa cho 3 cổng: TCP 1883 (MQTT), UDP 47474 (ESP32 tìm broker), TCP 5000 (web) (PowerShell **quyền Admin**):
+   ```powershell
+   New-NetFirewallRule -DisplayName "DATN MQTT 1883" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 1883 -Profile Any
+   New-NetFirewallRule -DisplayName "DATN tu tim broker 47474" -Direction Inbound -Action Allow -Protocol UDP -LocalPort 47474 -Profile Any
+   New-NetFirewallRule -DisplayName "DATN Web 5000" -Direction Inbound -Action Allow -Protocol TCP -LocalPort 5000 -Profile Any
+   ```
+4. Tạo tài khoản broker `csort` với mật khẩu tự chọn (CMD):
    ```bat
    cd WEB_YOLO\mosquitto
    "C:\Program Files\mosquitto\mosquitto_passwd.exe" -c -b passwd csort <mật khẩu>
    ```
-4. Tạo file `WEB_YOLO/config_rieng.py`. File này ghi đè giá trị trong `config.py` và không đưa lên repo:
-   ```python
-   MQTT_USERNAME = "csort"
-   MQTT_PASSWORD = "<mật khẩu ở bước 3>"
-   WEB_PIN = "<mã PIN cho các nút điều khiển trên web>"
+   Lệnh tạo file `WEB_YOLO\mosquitto\passwd`. `run.bat` chỉ bật Mosquitto khi có file này.
+5. Tạo file cấu hình riêng từ file mẫu (CMD, trong thư mục `WEB_YOLO`):
+   ```bat
+   copy config_rieng.example.py config_rieng.py
    ```
+   Mở `config_rieng.py`, điền `MQTT_PASSWORD` trùng mật khẩu ở bước 4 và đặt `WEB_PIN`. File này ghi đè giá trị trong `config.py` và không được đưa lên repo.
 
 ### 3. Nạp firmware ESP32
 
-- **Arduino IDE 2**, lõi **esp32 by Espressif 3.3.8**, board **DOIT ESP32 DEVKIT V1**.
-- Thư viện: **ESP32Servo** (3.2.0) và **PubSubClient** (2.8, Nick O'Leary).
-- Mở `ESP32_FIRMWARE/ESP32_FIRMWARE.ino` và bấm Upload. Trước khi nạp phải tắt `run.bat`, vì chương trình đang chiếm cổng COM.
+- **Arduino IDE 2**, lõi **esp32 by Espressif 3.3.8** (Boards Manager), board **DOIT ESP32 DEVKIT V1**.
+- Thư viện (Library Manager): **ESP32Servo** 3.2.0 (Kevin Harrington, John K. Bennett) và **PubSubClient** 2.8 (Nick O'Leary).
+- Mở `ESP32_FIRMWARE/ESP32_FIRMWARE.ino`, chọn cổng COM của ESP32 rồi bấm Upload. Trước khi nạp phải tắt `run.bat`, vì chương trình đang chiếm cổng COM.
 
-Nạp bằng dòng lệnh:
+Nạp bằng dòng lệnh (thay `COM8` bằng cổng của ESP32 trên máy, xem trong Device Manager):
 
 ```bat
 arduino-cli compile --fqbn esp32:esp32:esp32doit-devkit-v1 ESP32_FIRMWARE
 arduino-cli upload  --fqbn esp32:esp32:esp32doit-devkit-v1 -p COM8 ESP32_FIRMWARE
 ```
+
+Firmware không chứa mật khẩu nào. Tên WiFi, mật khẩu WiFi và mật khẩu MQTT được nhập trên trang cài đặt của ESP32 (bước 4) và lưu trong bộ nhớ flash của ESP32.
 
 ### 4. Kết nối ESP32 với WiFi
 
@@ -153,16 +176,18 @@ arduino-cli upload  --fqbn esp32:esp32:esp32doit-devkit-v1 -p COM8 ESP32_FIRMWAR
    | MQTT broker | `auto` |
    | Cổng MQTT | `1883` |
    | Tiền tố topic | `csort/7f3a91` (trùng `MQTT_TOPIC` trong `config.py`) |
-   | Tên đăng nhập, mật khẩu MQTT | Như bước 2 |
+   | Tên đăng nhập, mật khẩu MQTT | `csort` và mật khẩu đã tạo ở mục 2, bước 4 |
 
 4. Bấm **Lưu và khởi động lại**. Đèn **sáng liên tục** là ESP32 đã vào broker.
 
 Laptop và ESP32 phải vào **cùng một mạng WiFi**. Khi demo nên dùng điểm phát WiFi của điện thoại (băng tần 2.4 GHz). Muốn đổi WiFi sau này: giữ nút GPIO18 khoảng 8 giây (xem phần *Nút bấm và đèn báo*).
 
+**Dùng ESP32 với một laptop khác:** ESP32 vẫn giữ mật khẩu MQTT của laptop cũ. Giữ nút GPIO18 khoảng 8 giây để vào trang cài đặt, nhập mật khẩu MQTT của laptop mới rồi lưu. Ô broker để `auto`, nên nếu cả hai laptop cùng chạy `run.bat` trong một mạng, ESP32 có thể vào nhầm laptop kia; khi đó tắt `run.bat` trên laptop không dùng.
+
 ## Chạy hệ thống
 
-1. Cấp nguồn cho ESP32 và cắm webcam vào laptop. Có thể cắm thêm cáp USB của ESP32 để có kênh UART dự phòng.
-2. Nhấp đúp **`WEB_YOLO\run.bat`** trong File Explorer. Script tự bật Mosquitto (cửa sổ thu nhỏ), tải model, mở camera, kết nối ESP32 rồi mở trình duyệt tại `http://localhost:5000`.
+1. Cấp nguồn cho ESP32 và cắm webcam vào laptop. Có thể cắm thêm cáp USB của ESP32 để có kênh UART dự phòng. Cổng COM mặc định là `COM8` (`SERIAL_PORT` trong `config.py`); máy khác thì đặt `SERIAL_PORT` trong `config_rieng.py`, hoặc chạy `run.bat --serial-port auto` để tự dò.
+2. Nhấp đúp **`WEB_YOLO\run.bat`** trong File Explorer. Script tự bật Mosquitto (cửa sổ thu nhỏ "MQTT broker Mosquitto - DATN", không đóng trong lúc chạy), tải model, mở camera, kết nối ESP32 rồi mở trình duyệt tại `http://localhost:5000`.
 3. Mở web trên điện thoại cùng mạng bằng địa chỉ in trên cửa sổ `run.bat`, ví dụ `http://192.168.0.101:5000`.
 4. Tắt hệ thống: bấm **THOÁT** trên web (băng tải dừng trước) hoặc đóng cửa sổ `run.bat`.
 
@@ -170,6 +195,7 @@ Tham số dòng lệnh (dùng thay cho việc sửa `config.py`):
 
 ```bat
 run.bat --camera 1                 :: dùng webcam thứ 2
+run.bat --serial-port COM5         :: cổng COM khác (auto = tự dò cổng USB-UART)
 run.bat --serial-port none         :: tắt kênh UART
 run.bat --channel uart             :: chỉ dùng UART (đổi được trên web)
 run.bat --broker 192.168.1.10      :: dùng broker khác
@@ -284,7 +310,7 @@ Khi train lại phải giữ tên lớp **Blue / Green / Red**: web ánh xạ sa
 | Red | 0.996 | 1.000 | 0.995 | 0.991 |
 | **Tất cả** | 0.997 | 1.000 | 0.995 | 0.991 |
 
-Ở ngưỡng vận hành 0.5: nhận đúng 94/94 vật, có 3 lần nhận nhầm nền thành vật. Tốc độ khoảng 60 ms/ảnh trên CPU (Ryzen 5 5500U).
+Ở ngưỡng vận hành 0.5: nhận đúng 94/94 vật, có 3 lần nhận nhầm nền thành vật. Thời gian xử lý mỗi ảnh test 640×640 trên CPU (Ryzen 5 5500U) khi chạy `danh_gia.py`: 60.5 ms (tiền xử lý 1.8, suy luận 58.3, hậu xử lý 0.4). Khi đưa 93 ảnh test về 640×480 như khung webcam và đo lại trong chương trình riêng (3 vòng, 279 lần đo), thời gian trung bình một khung là 44.88 ms (số liệu trong quyển đồ án, mục 4.2.2).
 
 ## Nhật ký và số liệu
 
@@ -303,14 +329,31 @@ py -3.12 tools\phan_tich_log.py --all    :: gộp mọi phiên
 
 ## Mô phỏng và kiểm thử
 
-`esp32_sim.py` mô phỏng băng tải và logic điều khiển giống firmware.
+`esp32_sim.py` mô phỏng băng tải và logic điều khiển giống firmware, dùng khi không có phần cứng.
+
+Tự kiểm tra thuật toán (không cần Mosquitto, camera hay ESP32):
 
 ```bat
 cd WEB_YOLO
-py -3.12 esp32_sim.py --self-test 500                  :: tự kiểm tra hàng đợi FIFO, hết giờ chờ, bộ đếm
-py -3.12 esp32_sim.py --topic csort/sim                :: ESP32 ảo qua MQTT, chạy cùng:
-py -3.12 app.py --topic csort/sim --serial-port none
+py -3.12 esp32_sim.py --self-test 500      :: hàng đợi FIFO, hết giờ chờ, bộ đếm; cuối cùng in KẾT QUẢ: ĐẠT
 ```
+
+Chạy web với ESP32 ảo (cần đã làm mục *Cài đặt* 1 và 2, có webcam). Mở 2 cửa sổ CMD trong thư mục `WEB_YOLO`:
+
+```bat
+run.bat --topic csort/sim --serial-port none      :: cửa sổ 1: bật Mosquitto và web
+py -3.12 esp32_sim.py --topic csort/sim           :: cửa sổ 2: ESP32 + băng tải ảo
+```
+
+Trên web chọn AUTO rồi nhấn START. Sản phẩm ảo chạy trên băng tải ảo; tới CB1, web phân loại bằng camera thật. Camera không thấy sản phẩm ảo nên thường ra KHÔNG XÁC ĐỊNH; muốn thấy màu, đặt vật thật trước camera. Topic `csort/sim` tách riêng để không lẫn với ESP32 thật.
+
+## Bảo mật
+
+- Mật khẩu MQTT và mã PIN web chỉ nằm trong `config_rieng.py` và `mosquitto/passwd` trên máy chạy hệ thống. Hai file này nằm trong `.gitignore`. Không ghi mật khẩu thật vào `config.py`, `config_rieng.example.py` hay README.
+- Mosquitto bắt buộc đăng nhập (`allow_anonymous false`), nên người ngoài trong cùng mạng không gửi được lệnh cho băng tải.
+- Các nút điều khiển trên web cần mã PIN. Xem camera và trạng thái không cần PIN.
+- WiFi cài đặt `ColorSort-Setup` dùng mật khẩu mặc định `12345678` (công khai trong firmware). ESP32 chỉ phát WiFi này khi chưa lưu WiFi hoặc khi giữ nút để vào cài đặt, và tự thoát sau 5 phút nếu đã có WiFi. Muốn đổi, sửa `AP_MAT_KHAU` trong firmware rồi nạp lại.
+- MQTT và web chưa mã hoá (không có TLS/HTTPS), chỉ nên dùng trong mạng LAN tin cậy.
 
 ## Giới hạn
 
@@ -325,6 +368,8 @@ py -3.12 app.py --topic csort/sim --serial-port none
 |---|---|
 | Đèn ESP32 nháy nhanh mãi | Sai tên/mật khẩu WiFi hoặc chọn mạng 5 GHz. Giữ nút ~8 s để vào trang cài đặt |
 | Đèn nháy chậm, web: MQTT màu cam | Laptop và ESP32 khác mạng, `run.bat` chưa chạy, hoặc sai tài khoản MQTT. Xem log trong cửa sổ `run.bat` |
+| `run.bat` không mở cửa sổ Mosquitto | Chưa cài Mosquitto vào `C:\Program Files\mosquitto`, chưa có file `WEB_YOLO\mosquitto\passwd`, hoặc dịch vụ `mosquitto` của Windows vẫn đang chạy và chiếm cổng 1883 (xem mục 2) |
+| Web báo kênh MQTT "sai tài khoản MQTT" | `MQTT_PASSWORD` trong `config_rieng.py` không trùng mật khẩu đã tạo bằng `mosquitto_passwd` |
 | Web báo "ESP32 đã có WiFi nhưng chưa vào broker của máy này" | Ô MQTT broker trên trang cài đặt ESP32 phải là `auto` |
 | Không nạp được firmware | Tắt `run.bat` (đang chiếm cổng COM) và Serial Monitor rồi nạp lại |
 | "Camera · không có tín hiệu" | Đóng ứng dụng khác đang dùng webcam, hoặc thử `run.bat --camera 1` |

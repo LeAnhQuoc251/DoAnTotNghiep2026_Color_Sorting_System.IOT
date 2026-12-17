@@ -6,8 +6,10 @@ __pycache__/
 ESP32_FIRMWARE/build/
 
 # Thông tin riêng của máy: mật khẩu MQTT, mã PIN web, file mật khẩu Mosquitto
+# (mẫu WEB_YOLO/config_rieng.example.py vẫn được đưa lên)
 WEB_YOLO/config_rieng.py
 WEB_YOLO/mosquitto/passwd
+WEB_YOLO/mosquitto/*.log
 
 # Nhật ký các lần chạy hệ thống
 WEB_YOLO/logs/
@@ -16,9 +18,14 @@ WEB_YOLO/logs/
 TRAIN_YOLO/dataset/
 TRAIN_YOLO/runs/train/
 
-# Tài liệu, báo cáo
+# Tài liệu, báo cáo (quyển đồ án không đưa lên repo)
+Baocao/
 TaiLieu/
 TaiLieu3/
+
+# Python: môi trường ảo nếu tạo trong thư mục dự án
+.venv/
+venv/
 
 # Mạch điện tử Proteus (không đưa lên repo)
 PCB/
